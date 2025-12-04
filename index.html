@@ -585,6 +585,38 @@
             );
         };
 
+        // 5. LIST VIEW MODE
+        const ListView = ({ words }) => (
+            <div className="w-full max-w-md mx-auto mt-2 pb-20">
+                <div className="bg-white rounded-2xl shadow-sm overflow-hidden border border-amber-100">
+                    <div className="bg-amber-50 px-4 py-3 border-b border-amber-100 flex justify-between items-center sticky top-0">
+                         <span className="text-xs font-bold text-amber-500 uppercase tracking-wider">{words.length} Words</span>
+                         <span className="text-[10px] text-gray-400 font-bold bg-white px-2 py-1 rounded-full border border-gray-100">Tap row to listen</span>
+                    </div>
+                    <div className="divide-y divide-gray-50 max-h-[70vh] overflow-y-auto no-scrollbar">
+                        {words.map(w => (
+                            <div 
+                                key={w.id} 
+                                onClick={() => speak(w.hanzi)}
+                                className="p-4 hover:bg-amber-50 transition-colors cursor-pointer flex justify-between items-center group"
+                            >
+                                <div>
+                                    <div className="flex items-baseline gap-2">
+                                        <div className="zh-text text-xl font-bold text-gray-800 group-hover:text-amber-600 transition-colors">{w.hanzi}</div>
+                                        <div className="text-xs text-gray-400 font-mono">{w.pinyin}</div>
+                                    </div>
+                                </div>
+                                <div className="text-right max-w-[50%]">
+                                    <div className="text-sm font-bold text-gray-700 leading-tight">{w.en}</div>
+                                    <div className="text-xs text-gray-400 mt-0.5">{w.ru}</div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </div>
+        );
+
         // --- MAIN APP COMPONENT ---
         const App = () => {
             const [currentDeckId, setCurrentDeckId] = useState('L01-L04');
@@ -636,8 +668,8 @@
                     {/* Header */}
                     <header className="bg-white shadow-sm sticky top-0 z-20 px-4 py-3 flex justify-between items-center rounded-b-2xl">
                         <div className="flex items-center gap-2 text-amber-600">
-                            <div className="w-8 h-8 bg-amber-100 rounded-lg flex items-center justify-center">
-                                <span className="font-extrabold text-sm">H1</span>
+                            <div className="w-12 h-10 bg-amber-100 rounded-lg flex items-center justify-center">
+                                <span className="font-extrabold text-sm">HSK1</span>
                             </div>
                             <div>
                                 <h1 className="font-bold text-gray-800 leading-tight">Word Master</h1>
@@ -676,13 +708,14 @@
                         {mode === 'quiz' && <QuizMode words={activeWords} />}
                         {mode === 'typeit' && <TypeItMode words={activeWords} />}
                         {mode === 'sentence' && <SentenceBuilder words={activeWords} />}
+                        {mode === 'list' && <ListView words={activeWords} />}
                     </main>
 
                     {/* Bottom Nav */}
-                    <nav className="fixed bottom-0 left-0 w-full bg-white border-t border-amber-100 pb-safe px-6 py-2 flex justify-between items-center shadow-[0_-4px_20px_rgba(0,0,0,0.05)] z-50 rounded-t-3xl">
+                    <nav className="fixed bottom-0 left-0 w-full bg-white border-t border-amber-100 pb-safe px-2 py-2 flex justify-around items-center shadow-[0_-4px_20px_rgba(0,0,0,0.05)] z-50 rounded-t-3xl">
                         <NavBtn id="flashcard" icon="ph-cards" label="Cards" />
+                        <NavBtn id="list" icon="ph-list-dashes" label="List" />
                         <NavBtn id="quiz" icon="ph-question" label="Quiz" />
-                        <div className="w-px h-8 bg-gray-100"></div>
                         <NavBtn id="sentence" icon="ph-squares-four" label="Build" />
                         <NavBtn id="typeit" icon="ph-keyboard" label="Type" />
                     </nav>
