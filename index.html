@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HSK1 Word Master</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Noto+Sans+SC:wght@400;500;700&display=swap');
+        
+        body {
+            font-family: 'Nunito', sans-serif;
+            background-color: #fef3c7; /* Amber-50 */
+            overscroll-behavior: none;
+        }
+        .zh-text {
+            font-family: 'Noto Sans SC', sans-serif;
+        }
+        .card-perspective {
+            perspective: 1000px;
+        }
+        .card-inner {
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+        }
+        .card-flipped {
+            transform: rotateY(180deg);
+        }
+        .card-front, .card-back {
+            backface-visibility: hidden;
+        }
+        .card-back {
+            transform: rotateY(180deg);
+        }
+        @keyframes pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+        .animate-pop {
+            animation: pop 0.2s ease-in-out;
+        }
+        /* Hide scrollbar for clean UI */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+
+        // --- DATA ---
+        // Full HSK1 Vocabulary List (150 Words)
+        const RAW_DATA = [
+            // L01
+            { id: 101, lesson: "L01", hanzi: "对不起", pinyin: "duì bu qǐ", en: "to be sorry", ru: "извините", sentence: "对不起。没关系。", chunks: ["对不起", "没关系"] },
+            { id: 102, lesson: "L01", hanzi: "好", pinyin: "hǎo", en: "good, fine", ru: "хороший; хорошо", sentence: "她是好人。", chunks: ["她", "是", "好人"] },
+            { id: 103, lesson: "L01", hanzi: "没关系", pinyin: "méi guān xi", en: "that's OK", ru: "ничего страшного", sentence: "对不起！没关系！", chunks: ["对不起", "没关系"] },
+            { id: 104, lesson: "L01", hanzi: "你", pinyin: "nǐ", en: "you", ru: "ты", sentence: "你好！", chunks: ["你好"] },
+            
+            // L02
+            { id: 201, lesson: "L02", hanzi: "不客气", pinyin: "bú kè qi", en: "you're welcome", ru: "не за что", sentence: "谢谢你！不客气。", chunks: ["谢谢你", "不客气"] },
+            { id: 202, lesson: "L02", hanzi: "不", pinyin: "bù", en: "no, not", ru: "нет; не", sentence: "不是。", chunks: ["不是"] },
+            { id: 203, lesson: "L02", hanzi: "谢谢", pinyin: "xiè xie", en: "to thank", ru: "спасибо", sentence: "谢谢你！", chunks: ["谢谢", "你"] },
+            { id: 204, lesson: "L02", hanzi: "再见", pinyin: "zài jiàn", en: "goodbye", ru: "до свидания", sentence: "老师，再见！", chunks: ["老师", "再见"] },
+
+            // L03
+            { id: 301, lesson: "L03", hanzi: "叫", pinyin: "jiào", en: "to be called", ru: "звать (имя)", sentence: "你叫什么名字？", chunks: ["你", "叫", "什么", "名字"] },
+            { id: 302, lesson: "L03", hanzi: "老师", pinyin: "lǎo shī", en: "teacher", ru: "учитель", sentence: "她是中文老师。", chunks: ["她", "是", "中文", "老师"] },
+            { id: 303, lesson: "L03", hanzi: "吗", pinyin: "ma", en: "question particle", ru: "частица ma", sentence: "你是中国人吗？", chunks: ["你是", "中国人", "吗"] },
+            { id: 304, lesson: "L03", hanzi: "美国", pinyin: "Měi guó", en: "America", ru: "США", sentence: "他是美国人。", chunks: ["他", "是", "美国人"] },
+            { id: 305, lesson: "L03", hanzi: "名字", pinyin: "míng zi", en: "name", ru: "имя", sentence: "我不知道他的名字。", chunks: ["我不", "知道", "他的", "名字"] },
+            { id: 306, lesson: "L03", hanzi: "人", pinyin: "rén", en: "person", ru: "человек", sentence: "你是美国人吗？", chunks: ["你是", "美国", "人", "吗"] },
+            { id: 307, lesson: "L03", hanzi: "什么", pinyin: "shén me", en: "what", ru: "что; какой", sentence: "这是什么？", chunks: ["这是", "什么"] },
+            { id: 308, lesson: "L03", hanzi: "是", pinyin: "shì", en: "to be", ru: "быть; являться", sentence: "我不是学生。", chunks: ["我", "不是", "学生"] },
+            { id: 309, lesson: "L03", hanzi: "我", pinyin: "wǒ", en: "I, me", ru: "я", sentence: "我是学生。", chunks: ["我", "是", "学生"] },
+            { id: 310, lesson: "L03", hanzi: "学生", pinyin: "xué sheng", en: "student", ru: "студент; ученик", sentence: "我是你的学生。", chunks: ["我是", "你的", "学生"] },
+            { id: 311, lesson: "L03", hanzi: "中国", pinyin: "Zhōng guó", en: "China", ru: "Китай", sentence: "我是中国人。", chunks: ["我是", "中国", "人"] },
+
+            // L04
+            { id: 401, lesson: "L04", hanzi: "的", pinyin: "de", en: "possessive particle", ru: "частица de", sentence: "这是我的老师。", chunks: ["这是", "我的", "老师"] },
+            { id: 402, lesson: "L04", hanzi: "汉语", pinyin: "Hàn yǔ", en: "Chinese language", ru: "китайский язык", sentence: "她是汉语老师。", chunks: ["她是", "汉语", "老师"] },
+            { id: 403, lesson: "L04", hanzi: "哪", pinyin: "nǎ", en: "which", ru: "какой; который", sentence: "你是哪国人？", chunks: ["你是", "哪国", "人"] },
+            { id: 404, lesson: "L04", hanzi: "呢", pinyin: "ne", en: "question particle", ru: "частица ne", sentence: "我是美国人，你呢？", chunks: ["我是", "美国人", "你呢"] },
+            { id: 405, lesson: "L04", hanzi: "朋友", pinyin: "péng you", en: "friend", ru: "друг", sentence: "他是我的朋友。", chunks: ["他是", "我的", "朋友"] },
+            { id: 406, lesson: "L04", hanzi: "谁", pinyin: "shéi", en: "who", ru: "кто", sentence: "他是谁？", chunks: ["他是", "谁"] },
+            { id: 407, lesson: "L04", hanzi: "他", pinyin: "tā", en: "he", ru: "он", sentence: "他不是我的同学。", chunks: ["他", "不是", "我的", "同学"] },
+            { id: 408, lesson: "L04", hanzi: "她", pinyin: "tā", en: "she", ru: "она", sentence: "她是我的朋友。", chunks: ["她是", "我的", "朋友"] },
+            { id: 409, lesson: "L04", hanzi: "同学", pinyin: "tóng xué", en: "classmate", ru: "одноклассник", sentence: "他是我的同学。", chunks: ["他是", "我的", "同学"] },
+
+            // L05
+            { id: 501, lesson: "L05", hanzi: "大", pinyin: "dà", en: "big / old (age)", ru: "большой", sentence: "你多大？", chunks: ["你", "多大"] },
+            { id: 502, lesson: "L05", hanzi: "多", pinyin: "duō", en: "many, how", ru: "много; как", sentence: "你朋友多大？", chunks: ["你", "朋友", "多大"] },
+            { id: 503, lesson: "L05", hanzi: "家", pinyin: "jiā", en: "family, home", ru: "семья; дом", sentence: "我家有三口人。", chunks: ["我家", "有", "三口人"] },
+            { id: 504, lesson: "L05", hanzi: "女儿", pinyin: "nǚ ér", en: "daughter", ru: "дочь", sentence: "他有三个女儿。", chunks: ["他有", "三个", "女儿"] },
+            { id: 505, lesson: "L05", hanzi: "岁", pinyin: "suì", en: "years old", ru: "годы (возраст)", sentence: "他今年32岁了。", chunks: ["他", "今年", "32岁", "了"] },
+            { id: 506, lesson: "L05", hanzi: "有", pinyin: "yǒu", en: "to have", ru: "иметь", sentence: "你有弟弟妹妹吗？", chunks: ["你有", "弟弟妹妹", "吗"] },
+            { id: 507, lesson: "L05", hanzi: "一", pinyin: "yī", en: "one", ru: "один", sentence: "我有一个苹果。", chunks: ["我", "有", "一个", "苹果"] },
+            { id: 508, lesson: "L05", hanzi: "二", pinyin: "èr", en: "two", ru: "два", sentence: "我有两个苹果。", chunks: ["我", "有", "两个", "苹果"] },
+            { id: 509, lesson: "L05", hanzi: "三", pinyin: "sān", en: "three", ru: "три", sentence: "我家有三口人。", chunks: ["我家", "有", "三口人"] },
+            { id: 510, lesson: "L05", hanzi: "四", pinyin: "sì", en: "four", ru: "четыре", sentence: "今天是星期四。", chunks: ["今天是", "星期四"] },
+            { id: 511, lesson: "L05", hanzi: "五", pinyin: "wǔ", en: "five", ru: "пять", sentence: "我有五本书。", chunks: ["我", "有", "五本", "书"] },
+            { id: 512, lesson: "L05", hanzi: "六", pinyin: "liù", en: "six", ru: "шесть", sentence: "他六岁了。", chunks: ["他", "六岁", "了"] },
+            { id: 513, lesson: "L05", hanzi: "七", pinyin: "qī", en: "seven", ru: "семь", sentence: "现在七点。", chunks: ["现在", "七点"] },
+            { id: 514, lesson: "L05", hanzi: "八", pinyin: "bā", en: "eight", ru: "восемь", sentence: "他八十岁了。", chunks: ["他", "八十岁", "了"] },
+            { id: 515, lesson: "L05", hanzi: "九", pinyin: "jiǔ", en: "nine", ru: "девять", sentence: "我有九个苹果。", chunks: ["我", "有", "九个", "苹果"] },
+            { id: 516, lesson: "L05", hanzi: "十", pinyin: "shí", en: "ten", ru: "десять", sentence: "这里有十个人。", chunks: ["这里", "有", "十个人"] },
+            { id: 517, lesson: "L05", hanzi: "几", pinyin: "jǐ", en: "how many", ru: "сколько (до 10)", sentence: "你有几本书？", chunks: ["你", "有", "几本", "书"] },
+            { id: 518, lesson: "L05", hanzi: "口", pinyin: "kǒu", en: "measure word for family", ru: "счетное слово для членов семьи", sentence: "我家有三口人。", chunks: ["我家", "有", "三口人"] },
+            { id: 519, lesson: "L05", hanzi: "了", pinyin: "le", en: "particle", ru: "частица (прошедшее время/изменение)", sentence: "下雨了。", chunks: ["下雨", "了"] },
+
+            // L06
+            { id: 601, lesson: "L06", hanzi: "菜", pinyin: "cài", en: "dish, cuisine", ru: "блюдо; овощи", sentence: "你吃什么菜？", chunks: ["你", "吃", "什么", "菜"] },
+            { id: 602, lesson: "L06", hanzi: "读", pinyin: "dú", en: "to read", ru: "читать", sentence: "这个汉字怎么读？", chunks: ["这个", "汉字", "怎么", "读"] },
+            { id: 603, lesson: "L06", hanzi: "很", pinyin: "hěn", en: "very", ru: "очень", sentence: "他的中文很好。", chunks: ["他的", "中文", "很好"] },
+            { id: 604, lesson: "L06", hanzi: "会", pinyin: "huì", en: "can, able to", ru: "уметь", sentence: "我会说中文。", chunks: ["我会", "说", "中文"] },
+            { id: 605, lesson: "L06", hanzi: "妈妈", pinyin: "mā ma", en: "mother", ru: "мама", sentence: "他妈妈是中国人。", chunks: ["他妈妈", "是", "中国人"] },
+            { id: 606, lesson: "L06", hanzi: "说", pinyin: "shuō", en: "to speak", ru: "говорить", sentence: "我不会说法语。", chunks: ["我", "不会", "说", "法语"] },
+            { id: 607, lesson: "L06", hanzi: "写", pinyin: "xiě", en: "to write", ru: "писать", sentence: "我不会写汉字。", chunks: ["我", "不会", "写", "汉字"] },
+            { id: 608, lesson: "L06", hanzi: "字", pinyin: "zì", en: "character", ru: "иероглиф", sentence: "我不认识这个字。", chunks: ["我不", "认识", "这个字"] },
+            { id: 609, lesson: "L06", hanzi: "做", pinyin: "zuò", en: "to do, make", ru: "делать", sentence: "我会做饭。", chunks: ["我会", "做饭"] },
+
+            // L07
+            { id: 701, lesson: "L07", hanzi: "今天", pinyin: "jīn tiān", en: "today", ru: "сегодня", sentence: "今天星期五。", chunks: ["今天", "星期五"] },
+            { id: 702, lesson: "L07", hanzi: "看", pinyin: "kàn", en: "to look, watch", ru: "смотреть", sentence: "我想去看电影。", chunks: ["我想", "去", "看电影"] },
+            { id: 703, lesson: "L07", hanzi: "明天", pinyin: "míng tiān", en: "tomorrow", ru: "завтра", sentence: "明天几号？", chunks: ["明天", "几号"] },
+            { id: 704, lesson: "L07", hanzi: "请", pinyin: "qǐng", en: "please", ru: "просить; пожалуйста", sentence: "请问，超市在哪儿？", chunks: ["请问", "超市", "在", "哪儿"] },
+            { id: 705, lesson: "L07", hanzi: "去", pinyin: "qù", en: "to go", ru: "идти", sentence: "我明天不去学校。", chunks: ["我", "明天", "不去", "学校"] },
+            { id: 706, lesson: "L07", hanzi: "书", pinyin: "shū", en: "book", ru: "книга", sentence: "这是一本汉语书。", chunks: ["这是", "一本", "汉语书"] },
+            { id: 707, lesson: "L07", hanzi: "学校", pinyin: "xué xiào", en: "school", ru: "школа", sentence: "你怎么去学校？", chunks: ["你", "怎么去", "学校"] },
+            { id: 708, lesson: "L07", hanzi: "昨天", pinyin: "zuó tiān", en: "yesterday", ru: "вчера", sentence: "昨天是星期三。", chunks: ["昨天", "是", "星期三"] },
+            { id: 709, lesson: "L07", hanzi: "月", pinyin: "yuè", en: "month", ru: "месяц", sentence: "今天是八月一号。", chunks: ["今天是", "八月", "一号"] },
+            { id: 710, lesson: "L07", hanzi: "号", pinyin: "hào", en: "date, number", ru: "число; номер", sentence: "明天几号？", chunks: ["明天", "几号"] },
+            { id: 711, lesson: "L07", hanzi: "星期", pinyin: "xīng qī", en: "week", ru: "неделя", sentence: "今天星期几？", chunks: ["今天", "星期", "几"] },
+
+            // L08
+            { id: 801, lesson: "L08", hanzi: "茶", pinyin: "chá", en: "tea", ru: "чай", sentence: "你喝茶吗？", chunks: ["你", "喝", "茶", "吗"] },
+            { id: 802, lesson: "L08", hanzi: "吃", pinyin: "chī", en: "to eat", ru: "есть; кушать", sentence: "我不吃米饭。", chunks: ["我", "不吃", "米饭"] },
+            { id: 803, lesson: "L08", hanzi: "多少", pinyin: "duō shao", en: "how much", ru: "сколько", sentence: "这个多少钱？", chunks: ["这个", "多少", "钱"] },
+            { id: 804, lesson: "L08", hanzi: "喝", pinyin: "hē", en: "to drink", ru: "пить", sentence: "你喜欢喝咖啡吗？", chunks: ["你", "喜欢", "喝", "咖啡", "吗"] },
+            { id: 805, lesson: "L08", hanzi: "买", pinyin: "mǎi", en: "to buy", ru: "покупать", sentence: "我买了一杯茶。", chunks: ["我", "买了", "一杯", "茶"] },
+            { id: 806, lesson: "L08", hanzi: "钱", pinyin: "qián", en: "money", ru: "деньги", sentence: "那个多少钱？", chunks: ["那个", "多少", "钱"] },
+            { id: 807, lesson: "L08", hanzi: "商店", pinyin: "shāng diàn", en: "store", ru: "магазин", sentence: "你要去商店买什么？", chunks: ["你要去", "商店", "买什么"] },
+            { id: 808, lesson: "L08", hanzi: "想", pinyin: "xiǎng", en: "to want", ru: "хотеть", sentence: "我想去商店。", chunks: ["我", "想去", "商店"] },
+            { id: 809, lesson: "L08", hanzi: "杯子", pinyin: "bēi zi", en: "cup", ru: "чашка; стакан", sentence: "我想买一个杯子。", chunks: ["我想", "买", "一个", "杯子"] },
+            { id: 810, lesson: "L08", hanzi: "个", pinyin: "gè", en: "general measure word", ru: "штука (счетное слово)", sentence: "我有一个杯子。", chunks: ["我", "有", "一个", "杯子"] },
+            { id: 811, lesson: "L08", hanzi: "块", pinyin: "kuài", en: "piece, yuan", ru: "кусок; юань", sentence: "这本书三十块。", chunks: ["这本书", "三十", "块"] },
+            { id: 812, lesson: "L08", hanzi: "米饭", pinyin: "mǐ fàn", en: "cooked rice", ru: "рис (вареный)", sentence: "我不爱吃米饭。", chunks: ["我不", "爱吃", "米饭"] },
+            { id: 813, lesson: "L08", hanzi: "那", pinyin: "nà", en: "that", ru: "тот", sentence: "那是谁的书？", chunks: ["那是", "谁的", "书"] },
+            { id: 814, lesson: "L08", hanzi: "下午", pinyin: "xià wǔ", en: "afternoon", ru: "вторая половина дня", sentence: "我下午去商店。", chunks: ["我", "下午", "去", "商店"] },
+            { id: 815, lesson: "L08", hanzi: "这", pinyin: "zhè", en: "this", ru: "этот", sentence: "这是什么？", chunks: ["这是", "什么"] },
+
+            // L09
+            { id: 901, lesson: "L09", hanzi: "爸爸", pinyin: "bà ba", en: "father", ru: "папа", sentence: "这是我的爸爸。", chunks: ["这是", "我的", "爸爸"] },
+            { id: 902, lesson: "L09", hanzi: "儿子", pinyin: "ér zi", en: "son", ru: "сын", sentence: "他是我的儿子。", chunks: ["他是", "我的", "儿子"] },
+            { id: 903, lesson: "L09", hanzi: "工作", pinyin: "gōng zuò", en: "job, to work", ru: "работа; работать", sentence: "你爸爸做什么工作？", chunks: ["你爸爸", "做", "什么", "工作"] },
+            { id: 904, lesson: "L09", hanzi: "狗", pinyin: "gǒu", en: "dog", ru: "собака", sentence: "我家没有狗。", chunks: ["我家", "没有", "狗"] },
+            { id: 905, lesson: "L09", hanzi: "猫", pinyin: "māo", en: "cat", ru: "кошка", sentence: "你喜欢猫还是狗？", chunks: ["你", "喜欢", "猫", "还是", "狗"] },
+            { id: 906, lesson: "L09", hanzi: "哪儿", pinyin: "nǎr", en: "where", ru: "где", sentence: "你周末去哪儿了？", chunks: ["你", "周末", "去", "哪儿了"] },
+            { id: 907, lesson: "L09", hanzi: "医生", pinyin: "yī shēng", en: "doctor", ru: "врач", sentence: "我爸爸是医生。", chunks: ["我", "爸爸", "是", "医生"] },
+            { id: 908, lesson: "L09", hanzi: "医院", pinyin: "yī yuàn", en: "hospital", ru: "больница", sentence: "他在医院工作。", chunks: ["他", "在", "医院", "工作"] },
+            { id: 909, lesson: "L09", hanzi: "椅子", pinyin: "yǐ zi", en: "chair", ru: "стул", sentence: "坐在椅子上看书。", chunks: ["坐在", "椅子上", "看书"] },
+            { id: 910, lesson: "L09", hanzi: "在", pinyin: "zài", en: "at, in, on", ru: "в; на", sentence: "你在哪儿？", chunks: ["你", "在", "哪儿"] },
+            { id: 911, lesson: "L09", hanzi: "小", pinyin: "xiǎo", en: "small", ru: "маленький", sentence: "这只猫很小。", chunks: ["这只", "猫", "很小"] },
+            { id: 912, lesson: "L09", hanzi: "下", pinyin: "xià", en: "under, below", ru: "внизу; под", sentence: "小狗在椅子下面。", chunks: ["小狗", "在", "椅子", "下面"] },
+
+            // L10
+            { id: 1001, lesson: "L10", hanzi: "电脑", pinyin: "diàn nǎo", en: "computer", ru: "компьютер", sentence: "这是谁的电脑？", chunks: ["这是", "谁的", "电脑"] },
+            { id: 1002, lesson: "L10", hanzi: "和", pinyin: "hé", en: "and", ru: "и", sentence: "我和朋友一起去吃饭。", chunks: ["我和", "朋友", "一起去", "吃饭"] },
+            { id: 1003, lesson: "L10", hanzi: "里", pinyin: "lǐ", en: "inside", ru: "внутри", sentence: "我家里没有小猫。", chunks: ["我", "家里", "没有", "小猫"] },
+            { id: 1004, lesson: "L10", hanzi: "没有", pinyin: "méi yǒu", en: "don't have", ru: "нет (не иметь)", sentence: "桌子上没有电脑。", chunks: ["桌子上", "没有", "电脑"] },
+            { id: 1005, lesson: "L10", hanzi: "能", pinyin: "néng", en: "can", ru: "мочь", sentence: "我能坐这儿吗？", chunks: ["我", "能", "坐", "这儿", "吗"] },
+            { id: 1006, lesson: "L10", hanzi: "桌子", pinyin: "zhuō zi", en: "table", ru: "стол", sentence: "你的手机在桌子上。", chunks: ["你的", "手机", "在", "桌子上"] },
+            { id: 1007, lesson: "L10", hanzi: "坐", pinyin: "zuò", en: "to sit", ru: "сидеть", sentence: "我可以坐这儿吗？", chunks: ["我", "可以", "坐", "这儿", "吗"] },
+            { id: 1008, lesson: "L10", hanzi: "本", pinyin: "běn", en: "measure word for books", ru: "счетное слово для книг", sentence: "我有一本书。", chunks: ["我", "有", "一本", "书"] },
+            { id: 1009, lesson: "L10", hanzi: "前面", pinyin: "qián miàn", en: "front", ru: "спереди", sentence: "学校在前面。", chunks: ["学校", "在", "前面"] },
+            { id: 1010, lesson: "L10", hanzi: "后面", pinyin: "hòu miàn", en: "back, behind", ru: "сзади", sentence: "商店在学校后面。", chunks: ["商店", "在", "学校", "后面"] },
+            { id: 1011, lesson: "L10", hanzi: "上", pinyin: "shàng", en: "up, above", ru: "вверху; на", sentence: "电脑在桌子上。", chunks: ["电脑", "在", "桌子", "上"] },
+
+            // L11
+            { id: 1101, lesson: "L11", hanzi: "北京", pinyin: "Běi jīng", en: "Beijing", ru: "Пекин", sentence: "我住在北京。", chunks: ["我", "住在", "北京"] },
+            { id: 1102, lesson: "L11", hanzi: "点", pinyin: "diǎn", en: "o'clock", ru: "час (время)", sentence: "现在几点？", chunks: ["现在", "几点"] },
+            { id: 1103, lesson: "L11", hanzi: "电影", pinyin: "diàn yǐng", en: "movie", ru: "фильм", sentence: "你喜欢看电影吗？", chunks: ["你", "喜欢", "看", "电影", "吗"] },
+            { id: 1104, lesson: "L11", hanzi: "回", pinyin: "huí", en: "to return", ru: "возвращаться", sentence: "你几点回家？", chunks: ["你", "几点", "回家"] },
+            { id: 1105, lesson: "L11", hanzi: "现在", pinyin: "xiàn zài", en: "now", ru: "сейчас", sentence: "现在几点？", chunks: ["现在", "几点"] },
+            { id: 1106, lesson: "L11", hanzi: "住", pinyin: "zhù", en: "to live", ru: "жить", sentence: "我住在学校。", chunks: ["我", "住在", "学校"] },
+            { id: 1107, lesson: "L11", hanzi: "分", pinyin: "fēn", en: "minute", ru: "минута", sentence: "现在八点十分。", chunks: ["现在", "八点", "十分"] },
+            { id: 1108, lesson: "L11", hanzi: "中午", pinyin: "zhōng wǔ", en: "noon", ru: "полдень", sentence: "我中午回家。", chunks: ["我", "中午", "回家"] },
+            { id: 1109, lesson: "L11", hanzi: "时候", pinyin: "shí hou", en: "time, moment", ru: "время; момент", sentence: "你什么时候回家？", chunks: ["你", "什么", "时候", "回家"] },
+            { id: 1110, lesson: "L11", hanzi: "我们", pinyin: "wǒ men", en: "we", ru: "мы", sentence: "我们去看电影。", chunks: ["我们", "去", "看电影"] },
+            { id: 1111, lesson: "L11", hanzi: "前", pinyin: "qián", en: "before", ru: "перед; до", sentence: "三天前我在北京。", chunks: ["三天前", "我", "在", "北京"] },
+
+            // L12
+            { id: 1201, lesson: "L12", hanzi: "爱", pinyin: "ài", en: "to love", ru: "любить", sentence: "我爱你。", chunks: ["我", "爱你"] },
+            { id: 1202, lesson: "L12", hanzi: "冷", pinyin: "lěng", en: "cold", ru: "холодный", sentence: "今天天气很冷。", chunks: ["今天", "天气", "很冷"] },
+            { id: 1203, lesson: "L12", hanzi: "热", pinyin: "rè", en: "hot", ru: "жаркий", sentence: "今天太热了。", chunks: ["今天", "太", "热了"] },
+            { id: 1204, lesson: "L12", hanzi: "水", pinyin: "shuǐ", en: "water", ru: "вода", sentence: "可以给我一杯水吗？", chunks: ["可以", "给我", "一杯", "水", "吗"] },
+            { id: 1205, lesson: "L12", hanzi: "天气", pinyin: "tiān qì", en: "weather", ru: "погода", sentence: "今天天气很好。", chunks: ["今天", "天气", "很好"] },
+            { id: 1206, lesson: "L12", hanzi: "下雨", pinyin: "xià yǔ", en: "to rain", ru: "идет дождь", sentence: "明天会下雨。", chunks: ["明天", "会", "下雨"] },
+            { id: 1207, lesson: "L12", hanzi: "小姐", pinyin: "xiǎo jiě", en: "Miss", ru: "девушка", sentence: "李小姐今天没有来。", chunks: ["李小姐", "今天", "没有", "来"] },
+            { id: 1208, lesson: "L12", hanzi: "水果", pinyin: "shuǐ guǒ", en: "fruit", ru: "фрукты", sentence: "我想吃水果。", chunks: ["我想", "吃", "水果"] },
+            { id: 1209, lesson: "L12", hanzi: "太", pinyin: "tài", en: "too, extremely", ru: "слишком", sentence: "天气太热了。", chunks: ["天气", "太", "热了"] },
+            { id: 1210, lesson: "L12", hanzi: "些", pinyin: "xiē", en: "some", ru: "несколько; некоторые", sentence: "这些水果很好吃。", chunks: ["这些", "水果", "很好吃"] },
+            { id: 1211, lesson: "L12", hanzi: "怎么样", pinyin: "zěn me yàng", en: "how is it", ru: "как", sentence: "你的身体怎么样？", chunks: ["你的", "身体", "怎么样"] },
+            { id: 1212, lesson: "L12", hanzi: "来", pinyin: "lái", en: "to come", ru: "приходить", sentence: "他来了吗？", chunks: ["他", "来了", "吗"] },
+
+            // L13
+            { id: 1301, lesson: "L13", hanzi: "打电话", pinyin: "dǎ diàn huà", en: "make a phone call", ru: "звонить", sentence: "我给朋友打电话。", chunks: ["我", "给", "朋友", "打电话"] },
+            { id: 1302, lesson: "L13", hanzi: "电视", pinyin: "diàn shì", en: "TV", ru: "телевизор", sentence: "我在看电视。", chunks: ["我", "在", "看", "电视"] },
+            { id: 1303, lesson: "L13", hanzi: "睡觉", pinyin: "shuì jiào", en: "to sleep", ru: "спать", sentence: "弟弟在睡觉呢。", chunks: ["弟弟", "在", "睡觉", "呢"] },
+            { id: 1304, lesson: "L13", hanzi: "喂", pinyin: "wèi", en: "hello (phone)", ru: "алло", sentence: "喂，你好！", chunks: ["喂", "你好"] },
+            { id: 1305, lesson: "L13", hanzi: "喜欢", pinyin: "xǐ huan", en: "to like", ru: "нравиться", sentence: "我喜欢下雨天。", chunks: ["我", "喜欢", "下雨天"] },
+            { id: 1306, lesson: "L13", hanzi: "学习", pinyin: "xué xí", en: "to study", ru: "учиться", sentence: "我想学习汉语。", chunks: ["我想", "学习", "汉语"] },
+            { id: 1307, lesson: "L13", hanzi: "上午", pinyin: "shàng wǔ", en: "morning", ru: "утро", sentence: "我上午在家。", chunks: ["我", "上午", "在家"] },
+            { id: 1308, lesson: "L13", hanzi: "身体", pinyin: "shēn tǐ", en: "body, health", ru: "тело; здоровье", sentence: "爸爸身体很好。", chunks: ["爸爸", "身体", "很好"] },
+
+            // L14
+            { id: 1401, lesson: "L14", hanzi: "东西", pinyin: "dōng xi", en: "thing", ru: "вещь", sentence: "我去超市买东西。", chunks: ["我去", "超市", "买", "东西"] },
+            { id: 1402, lesson: "L14", hanzi: "都", pinyin: "dōu", en: "all, both", ru: "все", sentence: "他们都在睡觉。", chunks: ["他们", "都", "在", "睡觉"] },
+            { id: 1403, lesson: "L14", hanzi: "开", pinyin: "kāi", en: "to drive / open", ru: "водить / открывать", sentence: "你会开车吗？", chunks: ["你", "会", "开车", "吗"] },
+            { id: 1404, lesson: "L14", hanzi: "看见", pinyin: "kàn jiàn", en: "to see", ru: "видеть", sentence: "我看见朋友了。", chunks: ["我", "看见", "朋友", "了"] },
+            { id: 1405, lesson: "L14", hanzi: "漂亮", pinyin: "piào liang", en: "beautiful", ru: "красивый", sentence: "这件衣服很漂亮。", chunks: ["这件", "衣服", "很", "漂亮"] },
+            { id: 1406, lesson: "L14", hanzi: "苹果", pinyin: "píng guǒ", en: "apple", ru: "яблоко", sentence: "你想吃苹果吗？", chunks: ["你", "想吃", "苹果", "吗"] },
+            { id: 1407, lesson: "L14", hanzi: "衣服", pinyin: "yī fu", en: "clothes", ru: "одежда", sentence: "她买了三件衣服。", chunks: ["她", "买了", "三件", "衣服"] },
+            { id: 1408, lesson: "L14", hanzi: "一点儿", pinyin: "yì diǎnr", en: "a little bit", ru: "немного", sentence: "我会说一点儿汉语。", chunks: ["我会", "说", "一点儿", "汉语"] },
+            { id: 1409, lesson: "L14", hanzi: "先生", pinyin: "xiān sheng", en: "Mr., sir", ru: "господин", sentence: "王先生在家吗？", chunks: ["王先生", "在家", "吗"] },
+            { id: 1410, lesson: "L14", hanzi: "分钟", pinyin: "fēn zhōng", en: "minute (duration)", ru: "минута (длительность)", sentence: "我学习了二十分钟。", chunks: ["我", "学习了", "二十", "分钟"] },
+            { id: 1411, lesson: "L14", hanzi: "少", pinyin: "shǎo", en: "few, little", ru: "мало", sentence: "这里的书很少。", chunks: ["这里的", "书", "很少"] },
+
+            // L15
+            { id: 1501, lesson: "L15", hanzi: "出租车", pinyin: "chū zū chē", en: "taxi", ru: "такси", sentence: "我们坐出租车回家。", chunks: ["我们", "坐", "出租车", "回家"] },
+            { id: 1502, lesson: "L15", hanzi: "饭店", pinyin: "fàn diàn", en: "restaurant", ru: "ресторан", sentence: "这家饭店不错。", chunks: ["这家", "饭店", "不错"] },
+            { id: 1503, lesson: "L15", hanzi: "飞机", pinyin: "fēi jī", en: "airplane", ru: "самолет", sentence: "我坐飞机去北京。", chunks: ["我", "坐", "飞机", "去", "北京"] },
+            { id: 1504, lesson: "L15", hanzi: "高兴", pinyin: "gāo xìng", en: "happy", ru: "рад", sentence: "很高兴认识你。", chunks: ["很", "高兴", "认识", "你"] },
+            { id: 1505, lesson: "L15", hanzi: "认识", pinyin: "rèn shi", en: "to meet, know", ru: "знать; знакомиться", sentence: "很高兴认识你们。", chunks: ["很", "高兴", "认识", "你们"] },
+            { id: 1506, lesson: "L15", hanzi: "听", pinyin: "tīng", en: "to listen", ru: "слушать", sentence: "你喜欢听音乐吗？", chunks: ["你", "喜欢", "听", "音乐", "吗"] },
+            { id: 1507, lesson: "L15", hanzi: "年", pinyin: "nián", en: "year", ru: "год", sentence: "我在中国住了一年。", chunks: ["我", "在", "中国", "住了", "一年"] }
+        ];
+
+        // --- DECK CONFIGURATION ---
+        const DECKS = [
+            { id: 'L01-L04', label: 'Lessons 1-4', range: ['L01', 'L02', 'L03', 'L04'] },
+            { id: 'L05-L07', label: 'Lessons 5-7', range: ['L05', 'L06', 'L07'] },
+            { id: 'L08-L09', label: 'Lessons 8-9', range: ['L08', 'L09'] },
+            { id: 'L10-L12', label: 'Lessons 10-12', range: ['L10', 'L11', 'L12'] },
+            { id: 'L13-L15', label: 'Lessons 13-15', range: ['L13', 'L14', 'L15'] },
+            { id: 'ALL', label: 'All Lessons (1-15)', range: 'ALL' }
+        ];
+
+        // --- UTILS ---
+        const speak = (text, lang = 'zh-CN') => {
+            if (!window.speechSynthesis) return;
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = lang;
+            utterance.rate = 0.8;
+            window.speechSynthesis.speak(utterance);
+        };
+
+        const shuffleArray = (array) => {
+            const newArr = [...array];
+            for (let i = newArr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [newArr[i], newArr[j]] = [newArr[j], newArr[i]];
+            }
+            return newArr;
+        };
+
+        // --- COMPONENTS ---
+
+        const ProgressBar = ({ current, total, label }) => (
+            <div className="w-full bg-amber-200 rounded-full h-3 mb-4 relative overflow-hidden">
+                <div 
+                    className="bg-amber-500 h-3 rounded-full transition-all duration-500" 
+                    style={{ width: `${(current / total) * 100}%` }}
+                ></div>
+                <span className="absolute top-0 right-1 text-[8px] text-amber-900 font-bold leading-3">
+                    {current}/{total}
+                </span>
+            </div>
+        );
+
+        // 1. FLASHCARD MODE
+        const FlashcardMode = ({ words, onUpdateMastery }) => {
+            const [index, setIndex] = useState(0);
+            const [flipped, setFlipped] = useState(false);
+            
+            // Reset index if deck changes
+            useEffect(() => { setIndex(0); setFlipped(false); }, [words]);
+            
+            if (words.length === 0) return <div className="text-center p-10 text-amber-500">Deck Empty</div>;
+            
+            const currentWord = words[index];
+
+            const handleNext = (score) => {
+                onUpdateMastery(currentWord.id, score);
+                setFlipped(false);
+                setTimeout(() => setIndex((prev) => (prev + 1) % words.length), 200);
+            };
+
+            useEffect(() => {
+                const handleKey = (e) => {
+                    if (e.code === 'Space') { e.preventDefault(); setFlipped(p => !p); }
+                    if (e.key.toLowerCase() === 'k' && flipped) handleNext(1);
+                    if (e.key.toLowerCase() === 'a' && flipped) handleNext(0);
+                    if (e.key.toLowerCase() === 'v') speak(currentWord.hanzi);
+                };
+                window.addEventListener('keydown', handleKey);
+                return () => window.removeEventListener('keydown', handleKey);
+            }, [flipped, index, currentWord]);
+
+            return (
+                <div className="flex flex-col items-center w-full max-w-sm mx-auto mt-4">
+                    <ProgressBar current={index + 1} total={words.length} label="Card" />
+                    
+                    <div className="card-perspective w-full h-80 cursor-pointer group" onClick={() => setFlipped(!flipped)}>
+                        <div className={`card-inner w-full h-full relative rounded-2xl shadow-xl duration-500 ${flipped ? 'card-flipped' : ''}`}>
+                            <div className="card-front absolute w-full h-full bg-white rounded-2xl flex flex-col items-center justify-center p-6 border-2 border-amber-100">
+                                <span className="text-xs text-amber-400 font-bold mb-2 uppercase tracking-widest">{currentWord.lesson}</span>
+                                <h1 className="zh-text text-6xl text-gray-800 font-bold mb-4">{currentWord.hanzi}</h1>
+                                <div className="mt-8 text-gray-400 text-xs italic">(Space to Flip)</div>
+                            </div>
+
+                            <div className="card-back absolute w-full h-full bg-amber-50 rounded-2xl flex flex-col items-center justify-center p-6 border-2 border-amber-200">
+                                <h2 className="text-3xl text-amber-600 font-bold mb-2">{currentWord.pinyin}</h2>
+                                <button 
+                                    onClick={(e) => { e.stopPropagation(); speak(currentWord.hanzi); }}
+                                    className="mb-6 w-10 h-10 bg-white rounded-full flex items-center justify-center text-amber-500 shadow-sm hover:scale-110 transition"
+                                >
+                                    <i className="ph-fill ph-speaker-high text-xl"></i>
+                                </button>
+                                <div className="bg-white p-3 rounded-lg shadow-sm w-full mb-2 text-center">
+                                    <span className="text-[10px] text-gray-400 font-bold uppercase block mb-1">English</span>
+                                    <p className="text-gray-800 font-bold leading-tight">{currentWord.en}</p>
+                                </div>
+                                <div className="bg-white p-3 rounded-lg shadow-sm w-full text-center">
+                                    <span className="text-[10px] text-gray-400 font-bold uppercase block mb-1">Russian</span>
+                                    <p className="text-gray-800 font-bold leading-tight">{currentWord.ru}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="flex gap-3 mt-6 w-full">
+                        <button onClick={() => handleNext(0)} className="flex-1 py-3 bg-rose-100 text-rose-600 font-bold rounded-xl hover:bg-rose-200 transition border border-rose-200 shadow-sm">(A)gain</button>
+                        <button onClick={() => handleNext(1)} className="flex-1 py-3 bg-emerald-100 text-emerald-600 font-bold rounded-xl hover:bg-emerald-200 transition border border-emerald-200 shadow-sm">(K)new</button>
+                    </div>
+                </div>
+            );
+        };
+
+        // 2. QUIZ MODE
+        const QuizMode = ({ words }) => {
+            const [current, setCurrent] = useState(null);
+            const [options, setOptions] = useState([]);
+            const [status, setStatus] = useState('guessing');
+            const [stats, setStats] = useState({ correct: 0, total: 0 });
+
+            const generateQuestion = () => {
+                if(words.length < 4) return;
+                const target = words[Math.floor(Math.random() * words.length)];
+                const distractors = shuffleArray(words.filter(w => w.id !== target.id)).slice(0, 3);
+                const allOptions = shuffleArray([target, ...distractors]);
+                setCurrent(target);
+                setOptions(allOptions);
+                setStatus('guessing');
+            };
+
+            useEffect(() => { generateQuestion(); }, [words]);
+
+            const handleGuess = (wordId) => {
+                if (status !== 'guessing') return;
+                const isCorrect = wordId === current.id;
+                setStats(s => ({ correct: s.correct + (isCorrect ? 1 : 0), total: s.total + 1 }));
+                setStatus(isCorrect ? 'correct' : 'wrong');
+                if (isCorrect) speak(current.hanzi);
+            };
+
+            if (!current) return <div className="text-center p-10">Not enough words for quiz</div>;
+
+            return (
+                <div className="w-full max-w-sm mx-auto mt-6">
+                    <div className="flex justify-between text-amber-800 font-bold mb-4 text-sm bg-amber-100 px-3 py-1 rounded-lg">
+                        <span>Score: {stats.correct}</span>
+                        <span>Total: {stats.total}</span>
+                    </div>
+
+                    <div className="bg-white p-10 rounded-2xl shadow-sm border-b-4 border-amber-200 text-center mb-6">
+                        <h2 className="zh-text text-6xl font-bold text-gray-800 mb-2">{current.hanzi}</h2>
+                        <p className="text-gray-400 font-mono text-lg">{status !== 'guessing' ? current.pinyin : '???'}</p>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3">
+                        {options.map(opt => (
+                            <button
+                                key={opt.id}
+                                onClick={() => handleGuess(opt.id)}
+                                disabled={status !== 'guessing'}
+                                className={`p-4 rounded-xl text-left transition font-medium border-2 relative
+                                    ${status === 'guessing' ? 'bg-white border-gray-100 hover:bg-amber-50 hover:border-amber-200' : ''}
+                                    ${status !== 'guessing' && opt.id === current.id ? 'bg-green-50 border-green-400 text-green-800' : ''}
+                                    ${status === 'wrong' && opt.id !== current.id ? 'opacity-50 border-transparent' : ''}
+                                    ${status === 'wrong' && opt.id === current.id ? 'bg-green-50 border-green-400 text-green-800' : ''} 
+                                `}
+                            >
+                                <div className="text-gray-800">{opt.en}</div>
+                                <div className="text-gray-400 text-xs">{opt.ru}</div>
+                            </button>
+                        ))}
+                    </div>
+
+                    {status !== 'guessing' && (
+                        <button onClick={generateQuestion} className="w-full mt-6 py-3 bg-amber-500 text-white font-bold rounded-xl shadow-lg hover:bg-amber-600 transition">
+                            Next Word <i className="ph-bold ph-arrow-right ml-1"></i>
+                        </button>
+                    )}
+                </div>
+            );
+        };
+
+        // 3. SENTENCE BUILDER
+        const SentenceBuilder = ({ words }) => {
+            const [currentQ, setCurrentQ] = useState(0);
+            const [userOrder, setUserOrder] = useState([]);
+            const [bank, setBank] = useState([]);
+            const [isCorrect, setIsCorrect] = useState(false);
+
+            // Filter out words that don't have sentence chunks properly defined
+            const validWords = useMemo(() => words.filter(w => w.chunks && w.chunks.length > 0), [words]);
+            const currentWord = validWords[currentQ];
+
+            useEffect(() => {
+                if (currentWord) resetLevel();
+            }, [currentQ, validWords]);
+
+            const resetLevel = () => {
+                const chunks = currentWord.chunks;
+                setBank(shuffleArray(chunks.map((c, i) => ({ id: i, text: c }))));
+                setUserOrder([]);
+                setIsCorrect(false);
+            };
+
+            const handleBankClick = (item) => {
+                const newBank = bank.filter(i => i.id !== item.id);
+                const newOrder = [...userOrder, item];
+                setBank(newBank);
+                setUserOrder(newOrder);
+                
+                const currentStr = newOrder.map(o => o.text).join('');
+                const targetStr = currentWord.chunks.join('');
+                
+                if (currentStr === targetStr) {
+                    setIsCorrect(true);
+                    speak(currentWord.sentence);
+                }
+            };
+
+            const handleSlotClick = (item) => {
+                if(isCorrect) return;
+                setUserOrder(userOrder.filter(i => i.id !== item.id));
+                setBank([...bank, item]);
+            };
+
+            const nextLevel = () => setCurrentQ((prev) => (prev + 1) % validWords.length);
+
+            if (!currentWord) return <div>Loading...</div>;
+
+            return (
+                <div className="w-full max-w-md mx-auto mt-4 flex flex-col h-[calc(100vh-180px)]">
+                    <ProgressBar current={currentQ + 1} total={validWords.length} label="Sentence" />
+                    
+                    <div className="bg-white p-5 rounded-2xl shadow-sm border-l-4 border-amber-400 mb-4">
+                        <div className="text-lg font-bold text-gray-800 mb-1">{currentWord.en}</div>
+                         <div className="text-sm text-gray-500">{currentWord.ru}</div>
+                        <div className="text-xs text-amber-500 mt-2 font-bold uppercase">Build the sentence</div>
+                    </div>
+
+                    <div className={`flex-grow bg-amber-50 rounded-2xl p-4 border-2 border-dashed transition-colors flex content-start flex-wrap gap-2
+                        ${isCorrect ? 'border-green-400 bg-green-50' : 'border-amber-300'}`}>
+                        
+                        {userOrder.length === 0 && !isCorrect && (
+                            <div className="w-full text-center text-amber-300 mt-10 font-bold text-sm">Tap words below</div>
+                        )}
+
+                        {userOrder.map((item) => (
+                            <button key={item.id} onClick={() => handleSlotClick(item)} className="zh-text bg-white px-3 py-2 rounded-lg shadow-sm text-lg border-b-2 border-gray-200 animate-pop font-bold text-gray-700">
+                                {item.text}
+                            </button>
+                        ))}
+                    </div>
+
+                    {isCorrect && (
+                        <div className="animate-pop my-4 p-4 bg-green-100 rounded-xl border border-green-300 text-center shadow-lg">
+                            <h3 className="text-green-800 font-bold text-xl mb-1">Correct! 🎉</h3>
+                            <button onClick={nextLevel} className="bg-green-600 text-white px-8 py-2 rounded-full font-bold shadow hover:bg-green-700 mt-2">Next</button>
+                        </div>
+                    )}
+
+                    <div className="mt-4 flex flex-wrap gap-2 justify-center">
+                        {bank.map(item => (
+                            <button key={item.id} onClick={() => handleBankClick(item)} className="zh-text bg-white px-4 py-3 rounded-xl shadow border border-amber-100 hover:bg-amber-50 text-lg font-bold text-gray-800">
+                                {item.text}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        // 4. TYPE IT MODE
+        const TypeItMode = ({ words }) => {
+            const [index, setIndex] = useState(0);
+            const [input, setInput] = useState('');
+            const [status, setStatus] = useState('typing'); // typing, correct, wrong
+
+            const word = words[index];
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                if (input.trim() === word.hanzi) {
+                    setStatus('correct');
+                    speak(word.hanzi);
+                } else {
+                    setStatus('wrong');
+                    speak('Try again');
+                }
+            };
+
+            const next = () => {
+                setIndex((prev) => (prev + 1) % words.length);
+                setInput('');
+                setStatus('typing');
+            };
+
+            return (
+                <div className="w-full max-w-sm mx-auto mt-10 text-center">
+                     <div className="bg-white p-8 rounded-3xl shadow-lg border border-amber-100 mb-8 relative overflow-hidden">
+                        <div className="absolute top-0 left-0 w-full h-2 bg-amber-400"></div>
+                        <h2 className="text-3xl font-bold text-gray-800 mb-2">{word.en}</h2>
+                        <p className="text-gray-400 font-medium">{word.ru}</p>
+                    </div>
+
+                    <form onSubmit={handleSubmit}>
+                        <input 
+                            type="text" 
+                            value={input}
+                            onChange={(e) => { setInput(e.target.value); setStatus('typing'); }}
+                            placeholder="Type Hanzi..."
+                            className={`zh-text w-full p-4 text-center text-4xl rounded-2xl border-2 outline-none transition shadow-inner
+                                ${status === 'correct' ? 'border-green-500 bg-green-50 text-green-900' : 'border-gray-200 focus:border-amber-400'}
+                                ${status === 'wrong' ? 'border-red-400 bg-red-50' : ''}
+                            `}
+                        />
+                        {status === 'correct' && (
+                            <div className="mt-6 animate-pop">
+                                <div className="text-green-600 font-bold mb-3 text-lg">{word.pinyin}</div>
+                                <button type="button" onClick={next} className="bg-amber-500 text-white px-10 py-3 rounded-full font-bold shadow-lg hover:scale-105 transition">Next</button>
+                            </div>
+                        )}
+                         {status === 'wrong' && <div className="mt-4 text-red-500 font-bold animate-pulse">Answer: {word.hanzi}</div>}
+                         {status === 'typing' && <button type="submit" className="mt-6 text-amber-400 font-bold text-sm tracking-wider uppercase">Press Enter to Check</button>}
+                    </form>
+                </div>
+            );
+        };
+
+        // --- MAIN APP COMPONENT ---
+        const App = () => {
+            const [currentDeckId, setCurrentDeckId] = useState('L01-L04');
+            const [mode, setMode] = useState('flashcard');
+            const [mastery, setMastery] = useState({});
+            const [showDeckMenu, setShowDeckMenu] = useState(false);
+
+            // Load progress
+            useEffect(() => {
+                const saved = localStorage.getItem('hsk1_mastery');
+                if (saved) setMastery(JSON.parse(saved));
+            }, []);
+
+            const updateMastery = (id, score) => {
+                const newMastery = { ...mastery, [id]: (mastery[id] || 0) + score };
+                setMastery(newMastery);
+                localStorage.setItem('hsk1_mastery', JSON.stringify(newMastery));
+            };
+
+            const resetProgress = () => {
+                if(confirm("Reset all progress?")) {
+                    setMastery({});
+                    localStorage.removeItem('hsk1_mastery');
+                }
+            };
+
+            // Filter Words based on Deck
+            const activeWords = useMemo(() => {
+                const deckConfig = DECKS.find(d => d.id === currentDeckId);
+                if (deckConfig.range === 'ALL') return RAW_DATA;
+                return RAW_DATA.filter(w => deckConfig.range.includes(w.lesson));
+            }, [currentDeckId]);
+
+            const currentDeckLabel = DECKS.find(d => d.id === currentDeckId).label;
+
+            const NavBtn = ({ id, icon, label }) => (
+                <button 
+                    onClick={() => setMode(id)} 
+                    className={`flex flex-col items-center gap-1 p-2 transition-all ${mode === id ? 'text-amber-600' : 'text-gray-300 hover:text-amber-400'}`}
+                >
+                    <i className={`ph-fill ${icon} text-2xl ${mode === id ? 'scale-110' : ''}`}></i>
+                    <span className="text-[10px] font-bold uppercase">{label}</span>
+                </button>
+            );
+
+            return (
+                <div className="min-h-screen flex flex-col bg-amber-50 pb-24 relative overflow-hidden">
+                    
+                    {/* Header */}
+                    <header className="bg-white shadow-sm sticky top-0 z-20 px-4 py-3 flex justify-between items-center rounded-b-2xl">
+                        <div className="flex items-center gap-2 text-amber-600">
+                            <div className="w-8 h-8 bg-amber-100 rounded-lg flex items-center justify-center">
+                                <span className="font-extrabold text-sm">H1</span>
+                            </div>
+                            <div>
+                                <h1 className="font-bold text-gray-800 leading-tight">Word Master</h1>
+                                <p className="text-[10px] font-bold text-amber-500 uppercase tracking-wide">{currentDeckLabel}</p>
+                            </div>
+                        </div>
+                        <div className="flex gap-2">
+                             <button onClick={resetProgress} className="w-8 h-8 rounded-full bg-gray-50 text-gray-400 flex items-center justify-center">
+                                <i className="ph-bold ph-trash"></i>
+                            </button>
+                            <button onClick={() => setShowDeckMenu(!showDeckMenu)} className="w-8 h-8 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shadow-sm active:scale-95 transition">
+                                <i className="ph-bold ph-folders"></i>
+                            </button>
+                        </div>
+                    </header>
+
+                    {/* Deck Menu Overlay */}
+                    {showDeckMenu && (
+                        <div className="absolute top-16 right-4 z-30 bg-white rounded-2xl shadow-xl border border-amber-100 p-2 w-48 animate-pop origin-top-right">
+                            <div className="text-xs font-bold text-gray-400 px-3 py-2 uppercase">Select Deck</div>
+                            {DECKS.map(deck => (
+                                <button 
+                                    key={deck.id}
+                                    onClick={() => { setCurrentDeckId(deck.id); setShowDeckMenu(false); }}
+                                    className={`w-full text-left px-3 py-2 rounded-lg text-sm font-bold mb-1 transition ${currentDeckId === deck.id ? 'bg-amber-100 text-amber-700' : 'text-gray-600 hover:bg-gray-50'}`}
+                                >
+                                    {deck.label}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+
+                    {/* Content */}
+                    <main className="flex-grow px-4 py-6 relative z-10">
+                        {mode === 'flashcard' && <FlashcardMode words={activeWords} onUpdateMastery={updateMastery} />}
+                        {mode === 'quiz' && <QuizMode words={activeWords} />}
+                        {mode === 'typeit' && <TypeItMode words={activeWords} />}
+                        {mode === 'sentence' && <SentenceBuilder words={activeWords} />}
+                    </main>
+
+                    {/* Bottom Nav */}
+                    <nav className="fixed bottom-0 left-0 w-full bg-white border-t border-amber-100 pb-safe px-6 py-2 flex justify-between items-center shadow-[0_-4px_20px_rgba(0,0,0,0.05)] z-50 rounded-t-3xl">
+                        <NavBtn id="flashcard" icon="ph-cards" label="Cards" />
+                        <NavBtn id="quiz" icon="ph-question" label="Quiz" />
+                        <div className="w-px h-8 bg-gray-100"></div>
+                        <NavBtn id="sentence" icon="ph-squares-four" label="Build" />
+                        <NavBtn id="typeit" icon="ph-keyboard" label="Type" />
+                    </nav>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
